@@ -1,0 +1,17 @@
+# Local binaries and compiler caches
+/build/
+*.app/
+*.dSYM/
+*.zip
+# Regenerated icon intermediates
+/Assets/*.iconset/
+# System/editor metadata
+.DS_Store
+._*
+.idea/
+.vscode/
+# Local configuration and credentials
+.env
+.env.*
+*.key
+*.p12

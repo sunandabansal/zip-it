@@ -1,2 +1,93 @@
-# zip-it
-A lightweight, local-only macOS menu-bar microphone control. Start muted, click to unmute.
+# Zip It
+
+A small, local-only microphone switch for the macOS menu bar.
+
+<img src="Assets/ZipIt.png" alt="Zip It: a muted microphone on a soft red tile" width="128">
+
+Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. No ON/OFF text, extra windows, or app-usage list.
+
+## Features
+
+- Native CoreAudio input mute, with an explicit opt-in input-volume fallback when hardware lacks native mute.
+- Starts muted by default and attempts to mute newly selected inputs.
+- Follows the default input, or targets a named device.
+- Local notifications offer **Turn microphone on** or **Keep muted** when an app starts input on the muted device.
+- Configurable global shortcut, initially **Option+F5**.
+- Launch at login using Apple's ServiceManagement API.
+- No network requests, account, analytics, audio recording, third-party packages, or audio drivers.
+
+## Requirements
+
+Apple Silicon Mac, macOS 13 or later, and Apple's Command Line Tools. Input-activity reminders require macOS 14.2 or later. Driver support determines whether a device offers usable native mute or volume controls.
+
+## Install
+
+Double-click **Install Zip It.command**, or run:
+
+```sh
+mkdir -p "$HOME/Applications"
+./build.sh "$HOME/Applications/Zip It.app"
+open "$HOME/Applications/Zip It.app"
+```
+
+Quit a running copy before updating. Allow notifications if you want muted-input reminders. Approve the login item in System Settings if macOS requests it.
+
+`./build.sh` alone builds `build/Zip It.app`. The build compiles locally and ad-hoc signs the app. It does not require a paid developer account or an external unsigned binary. It is not Developer ID signed or notarized. Do not disable Gatekeeper to run an unknown downloaded app. If the source folder is managed by a file provider, build into the local Applications folder; a file provider can attach Finder metadata that interferes with strict signature checks.
+
+## Use
+
+- **Left-click:** toggle the selected input.
+- **Right-click:** device selection, shortcut, start-muted policy, reminders, launch at login, and quit.
+- **Command-drag:** move the icon along the menu bar. The placement is saved by macOS.
+- **Amber triangle:** input status is unavailable or automatic muting failed; right-click for details.
+
+Select the same microphone inside Meet, Discord, WhatsApp, or your other call app. The app's own mute button may continue to show unmuted while Zip It suppresses the selected device. Other microphones are unaffected. Apple's microphone privacy indicator remains separate.
+
+Bare F5 can be configured. Fn+F5 works only if macOS maps it to an F5 key event. System keyboard/Dictation mappings can take precedence; Zip It does not change them or require global keyboard monitoring.
+
+## Startup and reminders
+
+**Start muted / mute newly selected inputs** is on by default. It applies once Zip It is running and when it observes a selected-device change (checked about once per second). It is not a boot-time privacy lock: another login app may start first, and another app or driver can change mute or volume afterward. It does not continuously override your deliberate unmute.
+
+A new input stream on the muted selected device can trigger a local notification. Opening an app without input activity does not. Nothing automatically unmutes: choose the notification's explicit **Turn microphone on** action, click the icon, or use the shortcut. Dismissing the banner keeps the input muted. An old notification cannot unmute a different selected device.
+
+Notifications require permission and may be suppressed by Focus. Browser helpers, virtual devices and driver restrictions can make input attribution incomplete. Zip It does not show an app-usage list in its menu.
+
+## Volume fallback
+
+If the input lacks a writable native mute control, automatic muting reports a failure unless you explicitly allow the volume fallback. The fallback saves the previous input levels locally and sets them to zero, then restores them when you unmute. If an input was already at zero without saved levels, Zip It asks you to set a level in Sound settings instead of inventing one.
+
+Gain zero is not a physical disconnection. Multi-channel changes are sequential and may partly succeed before an error. Hardware and drivers differ, and neither mode is an absolute hardware privacy guarantee. Quitting keeps the device's current mute/volume state.
+
+## Source
+
+| File | Purpose |
+| --- | --- |
+| `Sources/Audio.swift` | Device discovery, CoreAudio controls and input activity |
+| `Sources/App.swift` | Menu, startup policy, hotkey, notifications and login |
+| `Sources/StatusIcon.swift` | Colored native menu-bar symbol |
+| `Sources/main.swift` | App entry point and read-only diagnostics |
+| `Assets/` | App artwork, ICNS resource and source renderer |
+| `build.sh` | Compile, bundle and locally sign |
+| `docs/TESTING.md` | Checks performed and hardware test checklist |
+
+To inspect driver capabilities without changing settings:
+
+```sh
+"$HOME/Applications/Zip It.app/Contents/MacOS/ZipIt" --diagnose
+```
+
+To regenerate the app icon:
+
+```sh
+swift -module-cache-path build/ModuleCache Assets/GenerateIcon.swift Assets/ZipIt.iconset
+python3 Assets/PackageIcon.py
+```
+
+The tracked icon resource is ready to use; regeneration is optional. Build outputs, compiler caches, regenerated icon intermediates and local configuration are excluded from Git.
+
+## Existing installations
+
+Zip It was originally named MicBar. The original bundle identifier and menu-bar autosave key are intentionally retained so existing device choices, shortcut, saved fallback levels, notification permission and icon position can survive the rename. The first Zip It launch refreshes the login registration; macOS may request approval again. The installer does not delete an old installation automatically.
+
+Apple API references: [native input mute](https://developer.apple.com/documentation/coreaudio/kaudiodevicepropertymute), [input-process activity](https://developer.apple.com/documentation/coreaudio/kaudioprocesspropertyisrunninginput), [launch at login](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
