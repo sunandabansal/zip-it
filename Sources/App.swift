@@ -16,6 +16,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   var item: NSStatusItem!
   var timer: Timer?
   var hotKey: EventHotKeyRef?
+  var shortcutFailure: OSStatus?
   var handler: EventHandlerRef?
   var selected: AudioDeviceID {
     let uid = defaults.string(forKey: "device")
@@ -354,8 +355,12 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     m.addItem(.separator())
     row(
       m, "Allow input volume fallback", #selector(fallback), nil, defaults.bool(forKey: "fallback"))
+    row(m, shortcutStatusLabel)
+    if let shortcutFailure { row(m, "Registration failed (OSStatus \(shortcutFailure))") }
     row(m, "Set global shortcut…", #selector(shortcut))
-    row(m, "Disable global shortcut", #selector(disableShortcut))
+    if !defaults.bool(forKey: "shortcutDisabled") {
+      row(m, "Disable global shortcut", #selector(disableShortcut))
+    }
     row(
       m, "Start muted / mute newly selected inputs", #selector(startMuted), nil,
       defaults.bool(forKey: "startMuted"))
@@ -410,18 +415,58 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     } catch { alert(error.localizedDescription) }
   }
   @objc func quit() { NSApp.terminate(nil) }
+  var shortcutStatusLabel: String {
+    if defaults.bool(forKey: "shortcutDisabled") { return "Global shortcut: Off" }
+    let key = defaults.object(forKey: "key") as? UInt32 ?? UInt32(kVK_ANSI_M)
+    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey | shiftKey)
+    let prefix = shortcutModifiers(mods)
+    let display = prefix + shortcutKeyName(key)
+    return hotKey == nil ? "Global shortcut unavailable: \(display)" : "Global shortcut: \(display)"
+  }
+  func shortcutModifiers(_ modifiers: UInt32) -> String {
+    var value = ""
+    if modifiers & UInt32(controlKey) != 0 { value += "⌃" }
+    if modifiers & UInt32(optionKey) != 0 { value += "⌥" }
+    if modifiers & UInt32(shiftKey) != 0 { value += "⇧" }
+    if modifiers & UInt32(cmdKey) != 0 { value += "⌘" }
+    return value
+  }
+  func shortcutKeyName(_ key: UInt32) -> String {
+    let names: [Int: String] = [
+      Int(kVK_ANSI_A): "A", Int(kVK_ANSI_B): "B", Int(kVK_ANSI_C): "C", Int(kVK_ANSI_D): "D",
+      Int(kVK_ANSI_E): "E", Int(kVK_ANSI_F): "F", Int(kVK_ANSI_G): "G", Int(kVK_ANSI_H): "H",
+      Int(kVK_ANSI_I): "I", Int(kVK_ANSI_J): "J", Int(kVK_ANSI_K): "K", Int(kVK_ANSI_L): "L",
+      Int(kVK_ANSI_M): "M", Int(kVK_ANSI_N): "N", Int(kVK_ANSI_O): "O", Int(kVK_ANSI_P): "P",
+      Int(kVK_ANSI_Q): "Q", Int(kVK_ANSI_R): "R", Int(kVK_ANSI_S): "S", Int(kVK_ANSI_T): "T",
+      Int(kVK_ANSI_U): "U", Int(kVK_ANSI_V): "V", Int(kVK_ANSI_W): "W", Int(kVK_ANSI_X): "X",
+      Int(kVK_ANSI_Y): "Y", Int(kVK_ANSI_Z): "Z", Int(kVK_ANSI_0): "0", Int(kVK_ANSI_1): "1",
+      Int(kVK_ANSI_2): "2", Int(kVK_ANSI_3): "3", Int(kVK_ANSI_4): "4", Int(kVK_ANSI_5): "5",
+      Int(kVK_ANSI_6): "6", Int(kVK_ANSI_7): "7", Int(kVK_ANSI_8): "8", Int(kVK_ANSI_9): "9",
+      Int(kVK_F1): "F1", Int(kVK_F2): "F2", Int(kVK_F3): "F3", Int(kVK_F4): "F4",
+      Int(kVK_F5): "F5", Int(kVK_F6): "F6", Int(kVK_F7): "F7", Int(kVK_F8): "F8",
+      Int(kVK_F9): "F9", Int(kVK_F10): "F10", Int(kVK_F11): "F11", Int(kVK_F12): "F12",
+      Int(kVK_Space): "Space", Int(kVK_Return): "Return", Int(kVK_Tab): "Tab",
+      Int(kVK_Escape): "Esc", Int(kVK_Delete): "Delete", Int(kVK_ForwardDelete): "Forward Delete",
+      Int(kVK_LeftArrow): "←", Int(kVK_RightArrow): "→", Int(kVK_UpArrow): "↑",
+      Int(kVK_DownArrow): "↓",
+    ]
+    return names[Int(key)] ?? "Key \(key)"
+  }
   func registerShortcut() {
     if let hotKey {
       UnregisterEventHotKey(hotKey)
       self.hotKey = nil
     }
+    shortcutFailure = nil
     guard !defaults.bool(forKey: "shortcutDisabled") else { return }
     let key = defaults.object(forKey: "key") as? UInt32 ?? UInt32(kVK_F5)
-    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey)
+    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey | shiftKey)
     let status = RegisterEventHotKey(
       key, mods, EventHotKeyID(signature: 0x4D49_4342, id: 1), GetApplicationEventTarget(), 0,
       &hotKey)
     if status != noErr {
+      hotKey = nil
+      shortcutFailure = status
       alert(
         "Shortcut could not be registered (\(status)). Choose another combination; it may be reserved."
       )
@@ -440,7 +485,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     let a = NSAlert()
     a.messageText = "Press your shortcut"
     a.informativeText =
-      "Default: Option+F5. Press F5 or a key with Control, Option, Command or Shift. Fn is controlled by macOS; Fn+F5 works only when it produces F5. Escape cancels."
+      "Current default: Option+Shift+M. Press a key with Control, Option, Command or Shift. Escape cancels."
     a.addButton(withTitle: "Cancel")
     let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
       if e.keyCode == 53 {
