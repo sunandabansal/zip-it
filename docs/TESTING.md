@@ -31,4 +31,4 @@ Do not infer hardware privacy from an icon alone. Driver behavior and actual aud
 
 ## Shortcut tab
 
-- The active shortcut is engraved in a recessed groove on the right inside a single continuous colored microphone pill; the shorthand uses the current shortcut modifiers and key. The tab is omitted when the shortcut is disabled or failed to register. Visual preview rendering succeeded; live menu-bar layout and Option+M key delivery have not yet been exercised.
+- The shortcut is subtly engraved in the open right side of a dark track. The colored mic capsule is the thumb at left. The outer top and bottom edges form one continuous switch shape. The shorthand uses the current shortcut modifiers and key. The tab is omitted when the shortcut is disabled or failed to register. Visual preview rendering succeeded; live menu-bar layout and Option+M key delivery have not yet been exercised.
