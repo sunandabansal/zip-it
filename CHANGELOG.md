@@ -1,9 +1,15 @@
 # Changelog
 
+## 1.5 — Shortcut tab
+
+- Changed the default global shortcut to Option+M.
+- Added a recessed shortcut tab beside the microphone pill while the hotkey is active.
+
 ## 1.4 — Shortcut clarity
 
 - Changed the default global shortcut to Option+Shift+M.
 - Show the configured shortcut and registration failure in the right-click menu.
+- Keep the per-user shortcut disabled when the user explicitly turns it off.
 
 ## 1.3 — Zip It
 
