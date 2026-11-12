@@ -24,3 +24,11 @@ The renamed app was compiled, installed and confirmed running. Its installed sig
 11. When upgrading from MicBar, check device choice, shortcut, fallback restoration data, notification permission and menu-bar position. Avoid running both versions at once.
 
 Do not infer hardware privacy from an icon alone. Driver behavior and actual audio suppression need testing on each intended device.
+
+## Shortcut update
+
+- Replaced the function-key default with Option+M to avoid depending on F-key/Fn mappings. The menu displays the configured key and reports CoreGraphics registration errors. A real keypress in another app has not been verified.
+
+## Shortcut tab
+
+- The active shortcut is drawn as a recessed dark tab on the right of the colored microphone pill; the glyph uses the current shortcut modifiers and key. The tab is omitted when the shortcut is disabled or failed to register. Visual preview rendering succeeded; live menu-bar layout and Option+M key delivery have not yet been exercised.
