@@ -23,7 +23,9 @@ extension App {
       .withSymbolConfiguration(config)
     let shortcutAttrs: [NSAttributedString.Key: Any] = [
       .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .semibold),
-      .foregroundColor: NSColor(srgbRed: 0.82, green: 0.83, blue: 0.82, alpha: 1),
+      .foregroundColor: muted == true
+        ? NSColor(srgbRed: 0.59, green: 0.46, blue: 0.48, alpha: 1)
+        : NSColor(srgbRed: 0.49, green: 0.58, blue: 0.53, alpha: 1),
     ]
     let shortcutWidth =
       shortcut.map {
@@ -32,8 +34,9 @@ extension App {
     let totalWidth = 40 + (shortcut == nil ? 0 : shortcutWidth - 5)
     let image = NSImage(size: NSSize(width: totalWidth, height: 24), flipped: false) { _ in
       background.setFill()
-      NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 40, height: 24), xRadius: 12, yRadius: 12)
-        .fill()
+      NSBezierPath(
+        roundedRect: NSRect(x: 0, y: 0, width: totalWidth, height: 24), xRadius: 12, yRadius: 12
+      ).fill()
       if let glyph {
         let scale = min(20 / glyph.size.width, 20 / glyph.size.height)
         let size = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
@@ -43,28 +46,37 @@ extension App {
             height: size.height))
       }
       if let shortcut {
-        let segmentX: CGFloat = 35
-        let segment = NSRect(x: segmentX, y: 0, width: shortcutWidth, height: 24)
-        let segmentPath = NSBezierPath(roundedRect: segment, xRadius: 12, yRadius: 12)
+        let text = shortcut.lowercased() as NSString
+        let segmentWidth = shortcutWidth - 8
+        let segment = NSRect(x: 40.5, y: 2.5, width: segmentWidth, height: 19)
+        let segmentPath = NSBezierPath(roundedRect: segment, xRadius: 9.5, yRadius: 9.5)
         let segmentColor =
           muted == true
-          ? NSColor(srgbRed: 0.105, green: 0.075, blue: 0.082, alpha: 1)
-          : NSColor(srgbRed: 0.070, green: 0.095, blue: 0.081, alpha: 1)
+          ? NSColor(srgbRed: 0.095, green: 0.064, blue: 0.070, alpha: 1)
+          : NSColor(srgbRed: 0.061, green: 0.084, blue: 0.071, alpha: 1)
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.38)
+        shadow.shadowBlurRadius = 2
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        NSGraphicsContext.saveGraphicsState()
+        shadow.set()
         NSGradient(
           starting: segmentColor.blended(withFraction: 0.10, of: .white)!, ending: segmentColor)!
           .draw(in: segmentPath, angle: -90)
-        let seam = NSBezierPath()
-        seam.move(to: NSPoint(x: 39.5, y: 5))
-        seam.line(to: NSPoint(x: 39.5, y: 19))
-        seam.lineWidth = 1
-        NSColor.black.withAlphaComponent(0.30).setStroke()
-        seam.stroke()
-        (shortcut as NSString).draw(
-          at: NSPoint(
-            x: segmentX
-              + (shortcutWidth - (shortcut as NSString).size(withAttributes: shortcutAttrs).width)
-                / 2,
-            y: 6.5),
+        NSGraphicsContext.restoreGraphicsState()
+        segmentPath.lineWidth = 0.7
+        NSColor.white.withAlphaComponent(0.09).setStroke()
+        segmentPath.stroke()
+        let size = text.size(withAttributes: shortcutAttrs)
+        let engravedHighlight: [NSAttributedString.Key: Any] = [
+          .font: shortcutAttrs[.font]!,
+          .foregroundColor: NSColor.white.withAlphaComponent(0.14),
+        ]
+        text.draw(
+          at: NSPoint(x: segment.midX - size.width / 2, y: segment.midY - size.height / 2 + 0.5),
+          withAttributes: engravedHighlight)
+        text.draw(
+          at: NSPoint(x: segment.midX - size.width / 2, y: segment.midY - size.height / 2 - 0.4),
           withAttributes: shortcutAttrs)
       }
       return true
