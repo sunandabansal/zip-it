@@ -12,7 +12,7 @@ Click to mute. Click again to unmute. A soft red capsule and slashed microphone 
 - Starts muted by default and attempts to mute newly selected inputs.
 - Follows the default input, or targets a named device.
 - Local notifications offer **Turn microphone on** or **Keep muted** when an app starts input on the muted device.
-- Configurable global shortcut, initially **Option+M**, displayed in a recessed tab beside the microphone icon.
+- Configurable global shortcut, initially **Option+M**, engraved in a recessed, darker section on the right side of the same continuous microphone pill.
 - Launch at login using Apple's ServiceManagement API.
 - No network requests, account, analytics, audio recording, third-party packages, or audio drivers.
 
