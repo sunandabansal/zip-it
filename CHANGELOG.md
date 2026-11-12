@@ -1,6 +1,11 @@
 # Changelog
 
-## 1.5 — Shortcut tab
+## 1.6 — Integrated shortcut switch
+
+- Keep the mic and shortcut inside one continuous capsule.
+- Give the shortcut a recessed, subtly engraved look.
+
+## 1.5 — Shortcut pill
 
 - Changed the default global shortcut to Option+M.
 - Added a recessed shortcut tab beside the microphone pill while the hotkey is active.
