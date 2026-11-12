@@ -44,7 +44,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
       }
     }
     checkNotificationPermission()
-    item = NSStatusBar.system.statusItem(withLength: 44)
+    item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     // Retain the original autosave key so the chosen menu-bar position survives renaming.
     item.autosaveName = "MicBar"
     item.button?.imageScaling = .scaleNone
@@ -99,7 +99,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
       ? "Microphone muted" : muted == false ? "Microphone unmuted" : "Microphone status unavailable"
     item.button?.image = Self.statusImage(
       muted: muted, warning: startupFailure?.hasPrefix("Could not start muted:") == true,
-      symbol: symbol, label: label)
+      symbol: symbol, label: label, shortcut: hotKey == nil ? nil : shortcutDisplay)
     item.button?.title = ""
     item.button?.setAccessibilityLabel(label)
     item.button?.toolTip =
@@ -415,12 +415,14 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     } catch { alert(error.localizedDescription) }
   }
   @objc func quit() { NSApp.terminate(nil) }
+  var shortcutDisplay: String {
+    let key = defaults.object(forKey: "key") as? UInt32 ?? UInt32(kVK_ANSI_M)
+    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey)
+    return shortcutModifiers(mods) + shortcutKeyName(key)
+  }
   var shortcutStatusLabel: String {
     if defaults.bool(forKey: "shortcutDisabled") { return "Global shortcut: Off" }
-    let key = defaults.object(forKey: "key") as? UInt32 ?? UInt32(kVK_ANSI_M)
-    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey | shiftKey)
-    let prefix = shortcutModifiers(mods)
-    let display = prefix + shortcutKeyName(key)
+    let display = shortcutDisplay
     return hotKey == nil ? "Global shortcut unavailable: \(display)" : "Global shortcut: \(display)"
   }
   func shortcutModifiers(_ modifiers: UInt32) -> String {
@@ -459,8 +461,8 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     }
     shortcutFailure = nil
     guard !defaults.bool(forKey: "shortcutDisabled") else { return }
-    let key = defaults.object(forKey: "key") as? UInt32 ?? UInt32(kVK_F5)
-    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey | shiftKey)
+    let key = defaults.object(forKey: "key") as? UInt32 ?? UInt32(kVK_ANSI_M)
+    let mods = defaults.object(forKey: "mods") as? UInt32 ?? UInt32(optionKey)
     let status = RegisterEventHotKey(
       key, mods, EventHotKeyID(signature: 0x4D49_4342, id: 1), GetApplicationEventTarget(), 0,
       &hotKey)
@@ -475,6 +477,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   @objc func disableShortcut() {
     defaults.set(true, forKey: "shortcutDisabled")
     registerShortcut()
+    refresh()
   }
   @objc func shortcut() {
     if let hotKey {
@@ -485,7 +488,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     let a = NSAlert()
     a.messageText = "Press your shortcut"
     a.informativeText =
-      "Current default: Option+Shift+M. Press a key with Control, Option, Command or Shift. Escape cancels."
+      "Default: Option+M. Press a key with Control, Option, Command or Shift. Escape cancels."
     a.addButton(withTitle: "Cancel")
     let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
       if e.keyCode == 53 {
@@ -508,5 +511,6 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     a.runModal()
     if let monitor { NSEvent.removeMonitor(monitor) }
     registerShortcut()
+    refresh()
   }
 }
