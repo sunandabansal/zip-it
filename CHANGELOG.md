@@ -3,7 +3,7 @@
 ## 1.6 — Integrated shortcut switch
 
 - Keep the mic and shortcut inside one continuous capsule.
-- Give the shortcut a recessed, subtly engraved look.
+- Use one dark outer track with the colored microphone capsule on the left and the shortcut recessed in the open right side.
 
 ## 1.5 — Shortcut pill
 
