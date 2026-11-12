@@ -24,60 +24,62 @@ extension App {
     let shortcutAttrs: [NSAttributedString.Key: Any] = [
       .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .semibold),
       .foregroundColor: muted == true
-        ? NSColor(srgbRed: 0.59, green: 0.46, blue: 0.48, alpha: 1)
-        : NSColor(srgbRed: 0.49, green: 0.58, blue: 0.53, alpha: 1),
+        ? NSColor(srgbRed: 0.65, green: 0.53, blue: 0.55, alpha: 1)
+        : NSColor(srgbRed: 0.56, green: 0.64, blue: 0.59, alpha: 1),
     ]
     let shortcutWidth =
-      shortcut.map {
-        max(31, min(52, ($0 as NSString).size(withAttributes: shortcutAttrs).width + 13))
-      } ?? 0
-    let totalWidth = 40 + (shortcut == nil ? 0 : shortcutWidth - 5)
+      shortcut.map { max(32, ($0 as NSString).size(withAttributes: shortcutAttrs).width + 15) } ?? 0
+    let totalWidth = 40 + shortcutWidth
     let image = NSImage(size: NSSize(width: totalWidth, height: 24), flipped: false) { _ in
-      background.setFill()
-      NSBezierPath(
-        roundedRect: NSRect(x: 0, y: 0, width: totalWidth, height: 24), xRadius: 12, yRadius: 12
-      ).fill()
+      let outer = NSBezierPath(
+        roundedRect: NSRect(x: 0, y: 0, width: totalWidth, height: 24), xRadius: 12, yRadius: 12)
+      if shortcut == nil {
+        background.setFill()
+      } else {
+        (muted == true
+          ? NSColor(srgbRed: 0.090, green: 0.061, blue: 0.067, alpha: 1)
+          : NSColor(srgbRed: 0.058, green: 0.079, blue: 0.067, alpha: 1)).setFill()
+      }
+      outer.fill()
+
+      // The colored microphone capsule is the thumb sitting over the left side of the dark track.
+      let thumb = NSBezierPath(
+        roundedRect: NSRect(x: 0, y: 0, width: 40, height: 24), xRadius: 12, yRadius: 12)
+      if shortcut == nil {
+        background.setFill()
+        thumb.fill()
+      } else {
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
+        shadow.shadowBlurRadius = 2
+        shadow.shadowOffset = NSSize(width: 1.2, height: 0)
+        NSGraphicsContext.saveGraphicsState()
+        shadow.set()
+        background.setFill()
+        thumb.fill()
+        NSGraphicsContext.restoreGraphicsState()
+      }
+
       if let glyph {
         let scale = min(20 / glyph.size.width, 20 / glyph.size.height)
         let size = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
         glyph.draw(
           in: NSRect(
-            x: (40 - size.width) / 2, y: (24 - size.height) / 2, width: size.width,
-            height: size.height))
+            x: (40 - size.width) / 2, y: (24 - size.height) / 2,
+            width: size.width, height: size.height))
       }
       if let shortcut {
         let text = shortcut.lowercased() as NSString
-        let segmentWidth = shortcutWidth - 8
-        let segment = NSRect(x: 40.5, y: 2.5, width: segmentWidth, height: 19)
-        let segmentPath = NSBezierPath(roundedRect: segment, xRadius: 9.5, yRadius: 9.5)
-        let segmentColor =
-          muted == true
-          ? NSColor(srgbRed: 0.095, green: 0.064, blue: 0.070, alpha: 1)
-          : NSColor(srgbRed: 0.061, green: 0.084, blue: 0.071, alpha: 1)
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.38)
-        shadow.shadowBlurRadius = 2
-        shadow.shadowOffset = NSSize(width: 0, height: -1)
-        NSGraphicsContext.saveGraphicsState()
-        shadow.set()
-        NSGradient(
-          starting: segmentColor.blended(withFraction: 0.10, of: .white)!, ending: segmentColor)!
-          .draw(in: segmentPath, angle: -90)
-        NSGraphicsContext.restoreGraphicsState()
-        segmentPath.lineWidth = 0.7
-        NSColor.white.withAlphaComponent(0.09).setStroke()
-        segmentPath.stroke()
         let size = text.size(withAttributes: shortcutAttrs)
-        let engravedHighlight: [NSAttributedString.Key: Any] = [
+        // A faint highlight above a softly darkened glyph gives the label a pressed-in look.
+        let highlight: [NSAttributedString.Key: Any] = [
           .font: shortcutAttrs[.font]!,
-          .foregroundColor: NSColor.white.withAlphaComponent(0.14),
+          .foregroundColor: NSColor.white.withAlphaComponent(0.10),
         ]
+        let x = 40 + (shortcutWidth - size.width) / 2
+        text.draw(at: NSPoint(x: x, y: (24 - size.height) / 2 + 0.45), withAttributes: highlight)
         text.draw(
-          at: NSPoint(x: segment.midX - size.width / 2, y: segment.midY - size.height / 2 + 0.5),
-          withAttributes: engravedHighlight)
-        text.draw(
-          at: NSPoint(x: segment.midX - size.width / 2, y: segment.midY - size.height / 2 - 0.4),
-          withAttributes: shortcutAttrs)
+          at: NSPoint(x: x, y: (24 - size.height) / 2 - 0.35), withAttributes: shortcutAttrs)
       }
       return true
     }
