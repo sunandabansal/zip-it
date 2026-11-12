@@ -12,7 +12,7 @@ Click to mute. Click again to unmute. A soft red capsule and slashed microphone 
 - Starts muted by default and attempts to mute newly selected inputs.
 - Follows the default input, or targets a named device.
 - Local notifications offer **Turn microphone on** or **Keep muted** when an app starts input on the muted device.
-- Configurable global shortcut, initially **Option+F5**.
+- Configurable global shortcut, initially **Option+Shift+M**.
 - Launch at login using Apple's ServiceManagement API.
 - No network requests, account, analytics, audio recording, third-party packages, or audio drivers.
 
@@ -43,7 +43,7 @@ Quit a running copy before updating. Allow notifications if you want muted-input
 
 Select the same microphone inside Meet, Discord, WhatsApp, or your other call app. The app's own mute button may continue to show unmuted while Zip It suppresses the selected device. Other microphones are unaffected. Apple's microphone privacy indicator remains separate.
 
-Bare F5 can be configured. Fn+F5 works only if macOS maps it to an F5 key event. System keyboard/Dictation mappings can take precedence; Zip It does not change them or require global keyboard monitoring.
+The default global shortcut is **Option+Shift+M**. The right-click menu shows the currently configured combination and whether registration succeeded. Bare F5 and Fn+F5 work only if macOS maps them to usable key events. System keyboard/Dictation mappings can take precedence; Zip It does not change them or require global keyboard monitoring.
 
 ## Startup and reminders
 
