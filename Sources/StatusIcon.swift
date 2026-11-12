@@ -42,23 +42,11 @@ extension App {
       }
       outer.fill()
 
-      // The colored microphone capsule is the thumb sitting over the left side of the dark track.
+      // The colored microphone capsule sits flush on the left side of the dark track.
       let thumb = NSBezierPath(
         roundedRect: NSRect(x: 0, y: 0, width: 40, height: 24), xRadius: 12, yRadius: 12)
-      if shortcut == nil {
-        background.setFill()
-        thumb.fill()
-      } else {
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
-        shadow.shadowBlurRadius = 2
-        shadow.shadowOffset = NSSize(width: 1.2, height: 0)
-        NSGraphicsContext.saveGraphicsState()
-        shadow.set()
-        background.setFill()
-        thumb.fill()
-        NSGraphicsContext.restoreGraphicsState()
-      }
+      background.setFill()
+      thumb.fill()
 
       if let glyph {
         let scale = min(20 / glyph.size.width, 20 / glyph.size.height)
