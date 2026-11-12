@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4 — Shortcut clarity
+
+- Changed the default global shortcut to Option+Shift+M.
+- Show the configured shortcut and registration failure in the right-click menu.
+
 ## 1.3 — Zip It
 
 - Renamed the app to Zip It and preserved its original settings identity.
