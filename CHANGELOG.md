@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7 — Passive input indicator
+
+- Keep the current microphone state unchanged at app launch and input-device changes.
+- Show a signal meter when macOS reports that the selected input is in use.
+- Move periodic CoreAudio status and activity polling off the main UI thread.
+
 ## 1.6 — Integrated shortcut switch
 
 - Keep the mic and shortcut inside one continuous capsule.
