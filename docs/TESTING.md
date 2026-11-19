@@ -11,19 +11,25 @@ The renamed app was compiled, installed and confirmed running. Its installed sig
 
 ## Hardware checklist
 
-1. Launch Zip It with Start muted enabled. Confirm the soft red slashed icon and check silence in a test call or Sound settings.
+1. Launch Zip It while the selected input is unmuted, then while it is muted. Confirm launch preserves each state. Confirm the active signal meter appears when an app uses the input (macOS 14.2+).
 2. Click once: confirm green and audible input. Click again: confirm red and silence. Verify no ON/OFF text or app list appears.
 3. With the same input selected, test Meet, Discord and WhatsApp separately with their own mute buttons off. Ask a remote listener to confirm actual silence and restoration.
 4. While muted, start input in a call app. Allow notifications and disable Focus for this test. Confirm the banner; Keep muted/dismiss must not unmute. Turn microphone on must unmute only the same selected device.
 5. Change devices before acting on an old notification. It must not unmute a different input. Test denied notification permission and Focus: muting must still work.
-6. Follow the default input and change it. Check automatic muting on the new input, disconnect/reconnect, a named selection and Bluetooth route changes. Unsupported controls must produce a warning.
+6. Follow the default input and change it. Confirm selecting a new input does not change its mute or volume state. Check disconnect/reconnect, a named selection and Bluetooth route changes. Unsupported controls must produce a warning only when the user tries to toggle.
 7. Test the global shortcut with another app frontmost. Test Escape during shortcut recording and an unavailable/reserved combination.
 8. Opt into volume fallback on appropriate hardware. Confirm zero input gain and restoration of the original level, including after relaunch. Test a device with neither mute nor volume controls if available.
-9. Approve launch at login, log out/in, then verify mute before beginning a real call. Test turning the login item off. The app cannot guarantee muting before its own startup.
+9. Approve launch at login, log out/in, and confirm Zip It appears without changing the selected input state. Test turning the login item off.
 10. Command-drag the icon to a new position, quit/reopen, and check its saved position. Inspect the app icon in Applications.
 11. When upgrading from MicBar, check device choice, shortcut, fallback restoration data, notification permission and menu-bar position. Avoid running both versions at once.
 
 Do not infer hardware privacy from an icon alone. Driver behavior and actual audio suppression need testing on each intended device.
+
+## Passive indicator update
+
+- Version 1.7 removes automatic muting on app launch and selected-device changes. It keeps the existing microphone state and still supports manual mute/unmute.
+- Periodic mute-state and input-activity reads run on a serial background queue. The menu-bar image and accessibility label update on the main thread.
+- The signal meter uses CoreAudio process activity available on macOS 14.2+. Older systems show activity as unknown. Hardware, driver, notification and login behavior for this revision have not been retested on the user's Mac.
 
 ## Shortcut update
 
