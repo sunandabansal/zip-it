@@ -3,7 +3,7 @@ import AppKit
 extension App {
   // Draw a colored raster-backed status image: template images discard their color.
   static func statusImage(
-    muted: Bool?, warning: Bool, symbol: String, label: String, shortcut: String?
+    muted: Bool?, warning: Bool, symbol: String, label: String, shortcut: String?, activity: Bool?
   ) -> NSImage {
     let background: NSColor
     let ink: NSColor
@@ -19,7 +19,10 @@ extension App {
     }
     let config = NSImage.SymbolConfiguration(pointSize: 17, weight: .medium)
       .applying(NSImage.SymbolConfiguration(paletteColors: [ink]))
-    let glyph = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+    let fallbackSymbol = muted == true ? "mic.slash.fill" : "mic.fill"
+    let glyph =
+      (NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+      ?? NSImage(systemSymbolName: fallbackSymbol, accessibilityDescription: label))?
       .withSymbolConfiguration(config)
     let shortcutAttrs: [NSAttributedString.Key: Any] = [
       .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .semibold),
@@ -49,12 +52,24 @@ extension App {
       thumb.fill()
 
       if let glyph {
-        let scale = min(20 / glyph.size.width, 20 / glyph.size.height)
+        let glyphWidthLimit: CGFloat = activity == true ? 16 : 20
+        let scale = min(glyphWidthLimit / glyph.size.width, 20 / glyph.size.height)
         let size = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
         glyph.draw(
           in: NSRect(
             x: (40 - size.width) / 2, y: (24 - size.height) / 2,
             width: size.width, height: size.height))
+      }
+      if activity == true {
+        // A compact signal meter distinguishes live input from an idle, unmuted microphone.
+        ink.setFill()
+        for (index, height) in [3.2, 5.6, 4.0].enumerated() {
+          let x = CGFloat(29 + index * 2)
+          let bar = NSBezierPath(
+            roundedRect: NSRect(x: x, y: (24 - height) / 2, width: 1.25, height: height),
+            xRadius: 0.6, yRadius: 0.6)
+          bar.fill()
+        }
       }
       if let shortcut {
         let text = shortcut.lowercased() as NSString
