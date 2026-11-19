@@ -4,12 +4,13 @@ A small, local-only microphone switch for the macOS menu bar.
 
 <img src="Assets/ZipIt.png" alt="Zip It: a muted microphone on a soft red tile" width="128">
 
-Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. No ON/OFF text, extra windows, or app-usage list.
+Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. A small signal meter shows detected input activity. Zip It never changes the input mute or volume when it launches or when the selected device changes.
 
 ## Features
 
 - Native CoreAudio input mute, with an explicit opt-in input-volume fallback when hardware lacks native mute.
-- Starts muted by default and attempts to mute newly selected inputs.
+- Starts at login without changing the microphone's current mute or volume state.
+- Shows whether the selected input is active when macOS provides input-activity data.
 - Follows the default input, or targets a named device.
 - Local notifications offer **Turn microphone on** or **Keep muted** when an app starts input on the muted device.
 - Configurable global shortcut, initially **Option+M**, shown in a subtle recessed style inside the continuous dark track to the right of the colored microphone capsule.
@@ -37,9 +38,9 @@ Quit a running copy before updating. Allow notifications if you want muted-input
 ## Use
 
 - **Left-click:** toggle the selected input.
-- **Right-click:** device selection, shortcut, start-muted policy, reminders, launch at login, and quit.
+- **Right-click:** device selection, shortcut, reminders, launch at login, and quit.
 - **Command-drag:** move the icon along the menu bar. The placement is saved by macOS.
-- **Amber triangle:** input status is unavailable or automatic muting failed; right-click for details.
+- **Amber triangle:** input mute status is unavailable; right-click for details.
 
 Select the same microphone inside Meet, Discord, WhatsApp, or your other call app. The app's own mute button may continue to show unmuted while Zip It suppresses the selected device. Other microphones are unaffected. Apple's microphone privacy indicator remains separate.
 
@@ -47,7 +48,7 @@ The default shortcut is **Option+M**. The right-click menu shows the current com
 
 ## Startup and reminders
 
-**Start muted / mute newly selected inputs** is on by default. It applies once Zip It is running and when it observes a selected-device change (checked about once per second). It is not a boot-time privacy lock: another login app may start first, and another app or driver can change mute or volume afterward. It does not continuously override your deliberate unmute.
+When enabled, macOS launches Zip It at login. Zip It reads the current input state but never changes mute or input volume at launch or after an input-device change. Use the icon or Option+M to mute and unmute.
 
 A new input stream on the muted selected device can trigger a local notification. Opening an app without input activity does not. Nothing automatically unmutes: choose the notification's explicit **Turn microphone on** action, click the icon, or use the shortcut. Dismissing the banner keeps the input muted. An old notification cannot unmute a different selected device.
 
@@ -55,7 +56,7 @@ Notifications require permission and may be suppressed by Focus. Browser helpers
 
 ## Volume fallback
 
-If the input lacks a writable native mute control, automatic muting reports a failure unless you explicitly allow the volume fallback. The fallback saves the previous input levels locally and sets them to zero, then restores them when you unmute. If an input was already at zero without saved levels, Zip It asks you to set a level in Sound settings instead of inventing one.
+If the input lacks a writable native mute control, clicking the icon reports a failure unless you explicitly allow the volume fallback. The fallback saves the previous input levels locally and sets them to zero, then restores them when you unmute. If an input was already at zero without saved levels, Zip It asks you to set a level in Sound settings instead of inventing one.
 
 Gain zero is not a physical disconnection. Multi-channel changes are sequential and may partly succeed before an error. Hardware and drivers differ, and neither mode is an absolute hardware privacy guarantee. Quitting keeps the device's current mute/volume state.
 
