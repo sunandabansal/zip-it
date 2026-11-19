@@ -9,7 +9,12 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   let defaults = UserDefaults.standard
   var lastDevice: AudioDeviceID?
   var activeClients = Set<Int32>()
-  var startupFailure: String?
+  var inputInUse: Bool?
+  var displayedMuteState: Bool?
+  var displayedMode = "Checking input status…"
+  var displayedDeviceName = "Input unavailable"
+  let activityQueue = DispatchQueue(label: "local.sunanda.ZipIt.audio-status")
+  var activityScanInFlight = false
   var loginFailure: String?
   var notificationStatus = "Notifications: checking permission…"
   let notifications = UNUserNotificationCenter.current()
@@ -19,7 +24,9 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   var shortcutFailure: OSStatus?
   var handler: EventHandlerRef?
   var selected: AudioDeviceID {
-    let uid = defaults.string(forKey: "device")
+    resolveSelectedInput(uid: defaults.string(forKey: "device"))
+  }
+  func resolveSelectedInput(uid: String?) -> AudioDeviceID {
     return uid == nil
       ? audio.defaultInput
       : audio.devices().first { audio.string($0, kAudioDevicePropertyDeviceUID) == uid } ?? 0
@@ -29,7 +36,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     set { defaults.set(newValue, forKey: "restore") }
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
-    defaults.register(defaults: ["startMuted": true, "notifyMuted": true])
+    defaults.register(defaults: ["notifyMuted": true])
     notifications.delegate = self
     let turnOn = UNNotificationAction(
       identifier: "unmute", title: "Turn microphone on", options: [.foreground])
@@ -80,6 +87,9 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   }
   func state() -> (Bool?, String) {
     let d = selected
+    return state(for: d)
+  }
+  func state(for d: AudioDeviceID) -> (Bool?, String) {
     guard d != 0 else { return (nil, "Input unavailable") }
     let c = audio.controls(d, kAudioDevicePropertyMute)
     if !c.isEmpty { return (audio.muted(d, c), "Native input mute") }
@@ -89,82 +99,68 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     )
   }
   func refresh() {
-    let (muted, mode) = state()
+    let muted = displayedMuteState
+    let mode = displayedMode
+    let activityLabel = inputInUse == true ? "in use" : inputInUse == false ? "idle" : "unknown"
     let symbol =
-      startupFailure?.hasPrefix("Could not start muted:") == true
-      ? "exclamationmark.triangle"
-      : muted == true ? "mic.slash.fill" : muted == false ? "mic.fill" : "exclamationmark.triangle"
+      muted == true ? "mic.slash.fill" : muted == false ? "mic.fill" : "exclamationmark.triangle"
     let label =
       muted == true
-      ? "Microphone muted" : muted == false ? "Microphone unmuted" : "Microphone status unavailable"
+      ? "Microphone muted · input \(activityLabel)"
+      : muted == false
+        ? "Microphone unmuted · input \(activityLabel)" : "Microphone status unavailable"
     item.button?.image = Self.statusImage(
-      muted: muted, warning: startupFailure?.hasPrefix("Could not start muted:") == true,
-      symbol: symbol, label: label, shortcut: hotKey == nil ? nil : shortcutDisplay)
+      muted: muted, warning: false, symbol: symbol, label: label,
+      shortcut: hotKey == nil ? nil : shortcutDisplay, activity: inputInUse)
     item.button?.title = ""
     item.button?.setAccessibilityLabel(label)
     item.button?.toolTip =
-      "\(label) · \(audio.string(selected,kAudioObjectPropertyName)) — \(mode). Click to toggle; right-click for settings."
+      "\(label) · \(displayedDeviceName) — \(mode). Click to toggle; right-click for settings."
   }
   func tick() {
-    let device = selected
-    if lastDevice != device {
-      lastDevice = device
-      activeClients = []
-      if defaults.bool(forKey: "startMuted"), device != 0 {
-        do {
-          try muteForStartup(device)
-          startupFailure = nil
-        } catch {
-          startupFailure = "Could not start muted: \(error.localizedDescription)"
-          sendNotice(title: "Microphone could not be muted", body: error.localizedDescription)
+    guard !activityScanInFlight else { return }
+    activityScanInFlight = true
+    let selectionUID = defaults.string(forKey: "device")
+    activityQueue.async { [weak self] in
+      guard let self else { return }
+      let device = self.resolveSelectedInput(uid: selectionUID)
+      let (muted, mode) = self.state(for: device)
+      let name =
+        device == 0 ? "Input unavailable" : self.audio.string(device, kAudioObjectPropertyName)
+      let activity = self.audio.inputActivity()
+      DispatchQueue.main.async {
+        self.activityScanInFlight = false
+        guard self.defaults.string(forKey: "device") == selectionUID else {
+          self.tick()
+          return
         }
+        if self.lastDevice != device {
+          self.lastDevice = device
+          self.activeClients = []
+          self.inputInUse = nil
+        }
+        self.displayedMuteState = muted
+        self.displayedMode = mode
+        self.displayedDeviceName = name
+        self.updateActivity(activity, device: device)
       }
     }
-    refresh()
-    let activity = audio.inputActivity()
+  }
+  func updateActivity(_ activity: InputActivity, device: AudioDeviceID) {
     let relevant = activity.clients.filter { $0.devices?.contains(device) == true }
     let newlyActive = relevant.filter { !activeClients.contains($0.pid) }
     // Keep the previous set through incomplete snapshots to avoid repeated prompts.
     let current = Set(relevant.map { $0.pid })
     activeClients = activity.complete ? current : activeClients.union(current)
-    if defaults.bool(forKey: "notifyMuted"), state().0 == true, !newlyActive.isEmpty {
+    inputInUse = !relevant.isEmpty ? true : activity.complete ? false : nil
+    refresh()
+    if defaults.bool(forKey: "notifyMuted"), displayedMuteState == true, !newlyActive.isEmpty {
       let names = Array(Set(newlyActive.map { $0.name })).sorted().joined(separator: ", ")
       sendNotice(
         title: "Your microphone is muted",
         body:
           "\(names) started using this input. Turn on \(audio.string(device,kAudioObjectPropertyName))?",
         device: device)
-    }
-  }
-  func muteForStartup(_ device: AudioDeviceID) throws {
-    let controls = audio.controls(device, kAudioDevicePropertyMute)
-    if !controls.isEmpty {
-      for control in controls { try audio.write(device, control, UInt32(1)) }
-      guard audio.muted(device, controls) == true else {
-        throw AudioFailure(message: "The device did not retain native mute.")
-      }
-    } else {
-      guard defaults.bool(forKey: "fallback") else {
-        throw AudioFailure(
-          message:
-            "This input has no native mute. Enable volume fallback in Zip It to allow automatic muting."
-        )
-      }
-      let cs = audio.controls(device, kAudioDevicePropertyVolumeScalar)
-      guard let levels = audio.volumes(device, cs) else {
-        throw AudioFailure(message: "This input cannot be muted by Zip It.")
-      }
-      if !levels.allSatisfy({ $0 == 0 }) {
-        let uid = audio.string(device, kAudioDevicePropertyDeviceUID)
-        var values = saved
-        values[uid] = Dictionary(
-          uniqueKeysWithValues: zip(cs, levels).map { (String($0.0.element), $0.1) })
-        saved = values
-        for control in cs { try audio.write(device, control, Float32(0)) }
-      }
-      guard audio.volumes(device, cs)?.allSatisfy({ $0 == 0 }) == true else {
-        throw AudioFailure(message: "The input did not retain volume zero.")
-      }
     }
   }
   func sendNotice(title: String, body: String, device: AudioDeviceID? = nil) {
@@ -219,13 +215,6 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
       }
     }
   }
-  @objc func startMuted() {
-    defaults.set(!defaults.bool(forKey: "startMuted"), forKey: "startMuted")
-    if defaults.bool(forKey: "startMuted") {
-      lastDevice = nil
-      tick()
-    }
-  }
   @objc func notificationSetting() {
     let enabled = !defaults.bool(forKey: "notifyMuted")
     defaults.set(enabled, forKey: "notifyMuted")
@@ -252,6 +241,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
       return
     }
     let c = audio.controls(d, kAudioDevicePropertyMute)
+    var resultingMuted: Bool?
     do {
       if !c.isEmpty {
         guard let old = audio.muted(d, c) else {
@@ -261,6 +251,8 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         guard audio.muted(d, c) == !old else {
           throw AudioFailure(message: "The device did not retain the requested mute state.")
         }
+        resultingMuted = !old
+        displayedMode = "Native input mute"
       } else {
         guard defaults.bool(forKey: "fallback") else {
           alert(
@@ -303,13 +295,16 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
           s.removeValue(forKey: uid)
           saved = s
         }
+        resultingMuted = !values.allSatisfy({ $0 == 0 })
+        displayedMode = "Input volume fallback"
       }
-      startupFailure = nil
     } catch {
+      tick()
       alert(
         "\(error.localizedDescription) Some channels may have changed; check Sound settings before continuing."
       )
     }
+    if let resultingMuted { displayedMuteState = resultingMuted }
     refresh()
   }
   func row(
@@ -336,10 +331,13 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
       running == nil
         ? "Device activity: unknown"
         : running! > 0 ? "Device active (input or output)" : "Device idle (driver report)")
-    if let startupFailure { row(m, startupFailure) }
     if let loginFailure { row(m, loginFailure) }
     if defaults.bool(forKey: "notifyMuted") { row(m, notificationStatus) }
     row(m, "Toggle microphone", #selector(toggle))
+    row(
+      m,
+      "Input activity: \(inputInUse == true ? "In use" : inputInUse == false ? "Idle" : "Unknown")"
+    )
     m.addItem(.separator())
     row(
       m, "Follow system default input", #selector(choose), "",
@@ -361,9 +359,6 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     if !defaults.bool(forKey: "shortcutDisabled") {
       row(m, "Disable global shortcut", #selector(disableShortcut))
     }
-    row(
-      m, "Start muted / mute newly selected inputs", #selector(startMuted), nil,
-      defaults.bool(forKey: "startMuted"))
     row(
       m, "Notify when an app uses a muted input", #selector(notificationSetting), nil,
       defaults.bool(forKey: "notifyMuted"))
@@ -388,14 +383,11 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   }
   @objc func fallback() {
     defaults.set(!defaults.bool(forKey: "fallback"), forKey: "fallback")
-    if defaults.bool(forKey: "fallback"), defaults.bool(forKey: "startMuted") {
-      lastDevice = nil
-      tick()
-    }
+    tick()
   }
   @objc func about() {
     alert(
-      "Left-click toggles the selected input. Right-click opens this menu. A plain microphone means unmuted; a slash means muted. Muted-input reminders use CoreAudio activity on macOS 14.2+. macOS’s own privacy indicator cannot be extended by this app. Start muted applies when Zip It launches or its selected device changes; it is not enforced before the app starts or against changes by other apps. Notifications require macOS permission and may be suppressed by Focus. This app never records audio or uses the network. Mute affects this device only: choose the same input in WhatsApp/Meet. With Start muted enabled, selecting a new input also attempts to mute it. Quitting preserves mute/volume. No absolute hardware privacy guarantee."
+      "Left-click toggles the selected input. Right-click opens this menu. A plain microphone means unmuted; a slash means muted. A signal meter means an app is using the selected input. Input activity detection uses CoreAudio on macOS 14.2+; older systems show unknown. macOS’s own privacy indicator cannot be extended by this app. Zip It never changes mute or input volume on launch or when you select another device. Notifications require macOS permission and may be suppressed by Focus. This app never records audio or uses the network. Mute affects this device only: choose the same input in WhatsApp/Meet. Quitting preserves mute/volume. No absolute hardware privacy guarantee."
     )
   }
   @objc func login() {
