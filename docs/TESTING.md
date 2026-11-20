@@ -11,7 +11,7 @@ The renamed app was compiled, installed and confirmed running. Its installed sig
 
 ## Hardware checklist
 
-1. Launch Zip It while the selected input is unmuted, then while it is muted. Confirm launch preserves each state. Confirm the active signal meter appears when an app uses the input (macOS 14.2+).
+1. Launch Zip It while the selected input is unmuted, then while it is muted. Confirm launch preserves each state. When an app uses the unmuted input, check for the dark green capsule and waves around the mic (macOS 14.2+). No microphone sample capture or microphone permission is used.
 2. Click once: confirm green and audible input. Click again: confirm red and silence. Verify no ON/OFF text or app list appears.
 3. With the same input selected, test Meet, Discord and WhatsApp separately with their own mute buttons off. Ask a remote listener to confirm actual silence and restoration.
 4. While muted, start input in a call app. Allow notifications and disable Focus for this test. Confirm the banner; Keep muted/dismiss must not unmute. Turn microphone on must unmute only the same selected device.
@@ -30,6 +30,12 @@ Do not infer hardware privacy from an icon alone. Driver behavior and actual aud
 - Version 1.7 removes automatic muting on app launch and selected-device changes. It keeps the existing microphone state and still supports manual mute/unmute.
 - Periodic mute-state and input-activity reads run on a serial background queue. The menu-bar image and accessibility label update on the main thread.
 - The signal meter uses CoreAudio process activity available on macOS 14.2+. Older systems show activity as unknown. Hardware, driver, notification and login behavior for this revision have not been retested on the user's Mac.
+
+## Active mic waves update
+
+- Version 1.8 moves the binary activity cue to waves around the microphone and uses an inverted green capsule while unmuted input is active.
+- The waves are driven by process-level input activity, not voice amplitude. Zip It does not open an input stream, inspect audio samples, or request microphone permission.
+- The new icon has been compiled into the installed bundle. Its live menu-bar appearance has not been checked on the user's Mac.
 
 ## Shortcut update
 
