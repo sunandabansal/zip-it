@@ -4,13 +4,13 @@ A small, local-only microphone switch for the macOS menu bar.
 
 <img src="Assets/ZipIt.png" alt="Zip It: a muted microphone on a soft red tile" width="128">
 
-Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. A small signal meter shows detected input activity. Zip It never changes the input mute or volume when it launches or when the selected device changes.
+Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. When an app uses the unmuted input, the capsule turns dark green and waves appear around the microphone. This is a binary activity cue, not a voice-level meter: Zip It does not read microphone samples or request microphone permission. It never changes the input mute or volume when it launches or when the selected device changes.
 
 ## Features
 
 - Native CoreAudio input mute, with an explicit opt-in input-volume fallback when hardware lacks native mute.
 - Starts at login without changing the microphone's current mute or volume state.
-- Shows whether the selected input is active when macOS provides input-activity data.
+- Shows selected-input activity when macOS provides input-activity data, without capturing audio samples.
 - Follows the default input, or targets a named device.
 - Local notifications offer **Turn microphone on** or **Keep muted** when an app starts input on the muted device.
 - Configurable global shortcut, initially **Option+M**, shown in a subtle recessed style inside the continuous dark track to the right of the colored microphone capsule.
