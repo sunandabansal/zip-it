@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8 — Active mic waves
+
+- Move the activity cue beside and around the mic instead of to its right.
+- Invert the green capsule colors while an unmuted input is active.
+- Keep the cue binary and permission-free; do not capture audio samples.
+
 ## 1.7 — Passive input indicator
 
 - Keep the current microphone state unchanged at app launch and input-device changes.
