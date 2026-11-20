@@ -13,6 +13,9 @@ extension App {
     } else if muted == true {
       background = NSColor(srgbRed: 0.918, green: 0.757, blue: 0.761, alpha: 1)
       ink = NSColor(srgbRed: 0.416, green: 0.161, blue: 0.212, alpha: 1)
+    } else if activity == true && muted == false {
+      background = NSColor(srgbRed: 0.18, green: 0.36, blue: 0.26, alpha: 1)
+      ink = NSColor(srgbRed: 0.80, green: 0.91, blue: 0.84, alpha: 1)
     } else {
       background = NSColor(srgbRed: 0.776, green: 0.867, blue: 0.816, alpha: 1)
       ink = NSColor(srgbRed: 0.157, green: 0.325, blue: 0.239, alpha: 1)
@@ -52,7 +55,8 @@ extension App {
       thumb.fill()
 
       if let glyph {
-        let glyphWidthLimit: CGFloat = activity == true ? 16 : 20
+        let activeWave = activity == true && muted == false
+        let glyphWidthLimit: CGFloat = activeWave ? 13 : 20
         let scale = min(glyphWidthLimit / glyph.size.width, 20 / glyph.size.height)
         let size = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
         glyph.draw(
@@ -60,16 +64,28 @@ extension App {
             x: (40 - size.width) / 2, y: (24 - size.height) / 2,
             width: size.width, height: size.height))
       }
-      if activity == true {
-        // A compact signal meter distinguishes live input from an idle, unmuted microphone.
-        ink.setFill()
-        for (index, height) in [3.2, 5.6, 4.0].enumerated() {
-          let x = CGFloat(29 + index * 2)
-          let bar = NSBezierPath(
-            roundedRect: NSRect(x: x, y: (24 - height) / 2, width: 1.25, height: height),
-            xRadius: 0.6, yRadius: 0.6)
-          bar.fill()
-        }
+      if activity == true && muted == false {
+        // Bracket the mic with short sound waves; these show activity, not voice amplitude.
+        ink.setStroke()
+        let waves = NSBezierPath()
+        waves.lineWidth = 1.15
+        waves.move(to: NSPoint(x: 14, y: 7))
+        waves.curve(
+          to: NSPoint(x: 14, y: 17), controlPoint1: NSPoint(x: 10.5, y: 9),
+          controlPoint2: NSPoint(x: 10.5, y: 15))
+        waves.move(to: NSPoint(x: 26, y: 7))
+        waves.curve(
+          to: NSPoint(x: 26, y: 17), controlPoint1: NSPoint(x: 29.5, y: 9),
+          controlPoint2: NSPoint(x: 29.5, y: 15))
+        waves.move(to: NSPoint(x: 11, y: 5))
+        waves.curve(
+          to: NSPoint(x: 11, y: 19), controlPoint1: NSPoint(x: 6.5, y: 8),
+          controlPoint2: NSPoint(x: 6.5, y: 16))
+        waves.move(to: NSPoint(x: 29, y: 5))
+        waves.curve(
+          to: NSPoint(x: 29, y: 19), controlPoint1: NSPoint(x: 33.5, y: 8),
+          controlPoint2: NSPoint(x: 33.5, y: 16))
+        waves.stroke()
       }
       if let shortcut {
         let text = shortcut.lowercased() as NSString
