@@ -1,9 +1,27 @@
 import AppKit
 
+enum WaveformFrames {
+  static let frames: [[CGFloat]] = [
+    [0.18, 0.35, 0.62, 0.85, 0.58, 0.32, 0.18, 0.30, 0.50],
+    [0.25, 0.48, 0.75, 0.65, 0.35, 0.18, 0.30, 0.62, 0.88],
+    [0.38, 0.68, 0.88, 0.52, 0.22, 0.30, 0.60, 0.84, 0.55],
+    [0.55, 0.82, 0.62, 0.28, 0.18, 0.45, 0.78, 0.72, 0.36],
+    [0.72, 0.62, 0.32, 0.18, 0.40, 0.70, 0.90, 0.55, 0.22],
+    [0.82, 0.42, 0.20, 0.38, 0.68, 0.88, 0.58, 0.30, 0.18],
+    [0.65, 0.28, 0.22, 0.50, 0.82, 0.72, 0.34, 0.18, 0.42],
+    [0.42, 0.20, 0.38, 0.72, 0.82, 0.42, 0.18, 0.34, 0.68],
+    [0.22, 0.42, 0.72, 0.82, 0.48, 0.20, 0.38, 0.70, 0.85],
+    [0.30, 0.58, 0.88, 0.62, 0.28, 0.22, 0.48, 0.78, 0.62],
+    [0.48, 0.78, 0.68, 0.32, 0.20, 0.42, 0.75, 0.85, 0.45],
+    [0.68, 0.52, 0.25, 0.22, 0.52, 0.82, 0.68, 0.28, 0.20],
+  ]
+}
+
 extension App {
   // Draw a colored raster-backed status image: template images discard their color.
   static func statusImage(
-    muted: Bool?, warning: Bool, symbol: String, label: String, shortcut: String?, activity: Bool?
+    muted: Bool?, warning: Bool, symbol: String, label: String, shortcut: String?, activity: Bool?,
+    waveform: [CGFloat]
   ) -> NSImage {
     let background: NSColor
     let ink: NSColor
@@ -54,38 +72,30 @@ extension App {
       background.setFill()
       thumb.fill()
 
-      if let glyph {
-        let activeWave = activity == true && muted == false
-        let glyphWidthLimit: CGFloat = activeWave ? 13 : 20
+      let activeWaveform = activity == true && muted == false
+      if activeWaveform {
+        ink.setFill()
+        let barWidth: CGFloat = 2
+        let gap: CGFloat = 1.25
+        let totalWidth = CGFloat(waveform.count) * (barWidth + gap) - gap
+        let startX = (40 - totalWidth) / 2
+        for (index, level) in waveform.enumerated() {
+          let height = CGFloat(3) + level * CGFloat(15)
+          let bar = NSBezierPath(
+            roundedRect: NSRect(
+              x: startX + CGFloat(index) * (barWidth + gap), y: (24 - height) / 2,
+              width: barWidth, height: height),
+            xRadius: 1, yRadius: 1)
+          bar.fill()
+        }
+      } else if let glyph {
+        let glyphWidthLimit: CGFloat = 20
         let scale = min(glyphWidthLimit / glyph.size.width, 20 / glyph.size.height)
         let size = NSSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
         glyph.draw(
           in: NSRect(
             x: (40 - size.width) / 2, y: (24 - size.height) / 2,
             width: size.width, height: size.height))
-      }
-      if activity == true && muted == false {
-        // Bracket the mic with short sound waves; these show activity, not voice amplitude.
-        ink.setStroke()
-        let waves = NSBezierPath()
-        waves.lineWidth = 1.15
-        waves.move(to: NSPoint(x: 14, y: 7))
-        waves.curve(
-          to: NSPoint(x: 14, y: 17), controlPoint1: NSPoint(x: 10.5, y: 9),
-          controlPoint2: NSPoint(x: 10.5, y: 15))
-        waves.move(to: NSPoint(x: 26, y: 7))
-        waves.curve(
-          to: NSPoint(x: 26, y: 17), controlPoint1: NSPoint(x: 29.5, y: 9),
-          controlPoint2: NSPoint(x: 29.5, y: 15))
-        waves.move(to: NSPoint(x: 11, y: 5))
-        waves.curve(
-          to: NSPoint(x: 11, y: 19), controlPoint1: NSPoint(x: 6.5, y: 8),
-          controlPoint2: NSPoint(x: 6.5, y: 16))
-        waves.move(to: NSPoint(x: 29, y: 5))
-        waves.curve(
-          to: NSPoint(x: 29, y: 19), controlPoint1: NSPoint(x: 33.5, y: 8),
-          controlPoint2: NSPoint(x: 33.5, y: 16))
-        waves.stroke()
       }
       if let shortcut {
         let text = shortcut.lowercased() as NSString
