@@ -21,7 +21,10 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   var item: NSStatusItem!
   var timer: Timer?
   var waveformTimer: Timer?
-  var waveformFrame = 0
+  var waveformTick = 0
+  var waveformSeed: UInt32 = 0x5EED_17A9
+  var waveformLevels = [CGFloat](repeating: 0.35, count: 9)
+  var waveformTargets = [CGFloat](repeating: 0.35, count: 9)
   var hotKey: EventHotKeyRef?
   var shortcutFailure: OSStatus?
   var handler: EventHandlerRef?
@@ -107,15 +110,19 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     let animateWaveform = muted == false && inputInUse == true
     if animateWaveform {
       if waveformTimer == nil {
-        waveformFrame = 0
-        waveformTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) {
+        waveformTick = 0
+        waveformSeed = 0x5EED_17A9
+        chooseWaveformTargets()
+        waveformTimer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) {
           [weak self] _ in self?.advanceWaveform()
         }
       }
     } else if waveformTimer != nil {
       waveformTimer?.invalidate()
       waveformTimer = nil
-      waveformFrame = 0
+      waveformTick = 0
+      waveformLevels = [CGFloat](repeating: 0.35, count: 9)
+      waveformTargets = [CGFloat](repeating: 0.35, count: 9)
     }
     let symbol =
       muted == true ? "mic.slash.fill" : muted == false ? "mic.fill" : "exclamationmark.triangle"
@@ -127,15 +134,32 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     item.button?.image = Self.statusImage(
       muted: muted, warning: false, symbol: symbol, label: label,
       shortcut: hotKey == nil ? nil : shortcutDisplay, activity: inputInUse,
-      waveform: WaveformFrames.frames[waveformFrame])
+      waveform: waveformLevels)
     item.button?.title = ""
     item.button?.setAccessibilityLabel(label)
     item.button?.toolTip =
       "\(label) · \(displayedDeviceName) — \(mode). Click to toggle; right-click for settings."
   }
   func advanceWaveform() {
-    waveformFrame = (waveformFrame + 1) % WaveformFrames.frames.count
+    waveformTick += 1
+    if waveformTick % 6 == 0 { chooseWaveformTargets() }
+    for index in waveformLevels.indices {
+      waveformLevels[index] += (waveformTargets[index] - waveformLevels[index]) * 0.22
+    }
     refresh()
+  }
+  func chooseWaveformTargets() {
+    var previousValue = nextWaveformRandomValue()
+    for index in waveformTargets.indices {
+      let currentValue = nextWaveformRandomValue()
+      let smoothedValue = (previousValue + currentValue) * 0.5
+      waveformTargets[index] = 0.12 + smoothedValue * 0.82
+      previousValue = currentValue
+    }
+  }
+  func nextWaveformRandomValue() -> CGFloat {
+    waveformSeed = waveformSeed &* 1_664_525 &+ 1_013_904_223
+    return CGFloat(waveformSeed & 0xFFFF) / CGFloat(UInt16.max)
   }
   func tick() {
     guard !activityScanInFlight else { return }
