@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9 — Animated in-use waveform
+
+- Replace the active mic glyph with a compact waveform inside the capsule.
+- Animate decorative bars only while the selected unmuted input is in use.
+- Generate animation locally without sampling audio or requesting microphone permission.
+
 ## 1.8 — Active mic waves
 
 - Move the activity cue beside and around the mic instead of to its right.
