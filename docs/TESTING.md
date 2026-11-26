@@ -43,6 +43,11 @@ Do not infer hardware privacy from an icon alone. Driver behavior and actual aud
 - The animation follows only CoreAudio's in-use status; it does not track voice volume, capture audio, or request microphone permission.
 - The source has been compiled into the installed bundle. Live motion and menu-bar fit have not been visually verified on the user's Mac.
 
+## Smoothed waveform update
+
+- Version 1.10 chooses new pseudo-random target heights every six animation frames and eases each of nine bars toward its target at 60 ms intervals.
+- The motion remains a decorative in-use cue. It does not measure speech or access microphone samples.
+
 ## Shortcut update
 
 - Replaced the function-key default with Option+M to avoid depending on F-key/Fn mappings. The menu displays the configured key and reports CoreGraphics registration errors. A real keypress in another app has not been verified.
