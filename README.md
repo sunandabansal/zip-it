@@ -4,7 +4,7 @@ A small, local-only microphone switch for the macOS menu bar.
 
 <img src="Assets/ZipIt.png" alt="Zip It: a muted microphone on a soft red tile" width="128">
 
-Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. When an app uses the unmuted input, the capsule turns dark green and waves appear around the microphone. This is a binary activity cue, not a voice-level meter: Zip It does not read microphone samples or request microphone permission. It never changes the input mute or volume when it launches or when the selected device changes.
+Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. When an app uses the unmuted input, the capsule turns dark green and an animated waveform replaces the mic glyph. The bars fluctuate decoratively while input is in use; Zip It does not read microphone samples, measure voice level, or request microphone permission. It never changes the input mute or volume when it launches or when the selected device changes.
 
 ## Features
 
