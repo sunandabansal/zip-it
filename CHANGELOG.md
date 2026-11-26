@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10 — Smoothed waveform
+
+- Replace the short repeating waveform loop with eased pseudo-random bar motion.
+- Keep the animation active only while the selected unmuted input is in use; do not sample audio.
+
 ## 1.9 — Animated in-use waveform
 
 - Replace the active mic glyph with a compact waveform inside the capsule.
