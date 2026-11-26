@@ -20,6 +20,8 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   let notifications = UNUserNotificationCenter.current()
   var item: NSStatusItem!
   var timer: Timer?
+  var waveformTimer: Timer?
+  var waveformFrame = 0
   var hotKey: EventHotKeyRef?
   var shortcutFailure: OSStatus?
   var handler: EventHandlerRef?
@@ -102,6 +104,19 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     let muted = displayedMuteState
     let mode = displayedMode
     let activityLabel = inputInUse == true ? "in use" : inputInUse == false ? "idle" : "unknown"
+    let animateWaveform = muted == false && inputInUse == true
+    if animateWaveform {
+      if waveformTimer == nil {
+        waveformFrame = 0
+        waveformTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) {
+          [weak self] _ in self?.advanceWaveform()
+        }
+      }
+    } else if waveformTimer != nil {
+      waveformTimer?.invalidate()
+      waveformTimer = nil
+      waveformFrame = 0
+    }
     let symbol =
       muted == true ? "mic.slash.fill" : muted == false ? "mic.fill" : "exclamationmark.triangle"
     let label =
@@ -111,11 +126,16 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         ? "Microphone unmuted · input \(activityLabel)" : "Microphone status unavailable"
     item.button?.image = Self.statusImage(
       muted: muted, warning: false, symbol: symbol, label: label,
-      shortcut: hotKey == nil ? nil : shortcutDisplay, activity: inputInUse)
+      shortcut: hotKey == nil ? nil : shortcutDisplay, activity: inputInUse,
+      waveform: WaveformFrames.frames[waveformFrame])
     item.button?.title = ""
     item.button?.setAccessibilityLabel(label)
     item.button?.toolTip =
       "\(label) · \(displayedDeviceName) — \(mode). Click to toggle; right-click for settings."
+  }
+  func advanceWaveform() {
+    waveformFrame = (waveformFrame + 1) % WaveformFrames.frames.count
+    refresh()
   }
   func tick() {
     guard !activityScanInFlight else { return }
