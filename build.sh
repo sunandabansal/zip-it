@@ -2,9 +2,10 @@
 set -eu
 cd "${0:A:h}"
 APP="${1:-$PWD/build/Zip It.app}"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$PWD/build/ModuleCache"
+MODULE_CACHE="${ZIPIT_MODULE_CACHE:-$PWD/build/ModuleCache}"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$MODULE_CACHE"
 cp Assets/ZipIt.icns "$APP/Contents/Resources/ZipIt.icns"
-swiftc -module-cache-path "$PWD/build/ModuleCache" -swift-version 5 -O \
+swiftc -module-cache-path "$MODULE_CACHE" -swift-version 5 -O \
   -target arm64-apple-macosx13.0 Sources/*.swift \
   -o "$APP/Contents/MacOS/ZipIt" \
   -framework AppKit -framework CoreAudio -framework Carbon \
@@ -19,12 +20,14 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Zip It</string>
 <key>CFBundleDisplayName</key><string>Zip It</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.10</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleSignature</key><string>????</string>
+<key>CFBundleShortVersionString</key><string>2.0</string>
+<key>CFBundleVersion</key><string>27</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+printf 'APPL????' > "$APP/Contents/PkgInfo"
 # Keep the original bundle ID for existing preferences and notification permissions.
 # Remove only Finder presentation metadata from this build, never quarantine.
 xattr -dr com.apple.FinderInfo "$APP" 2>/dev/null || true

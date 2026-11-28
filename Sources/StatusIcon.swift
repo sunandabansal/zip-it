@@ -3,8 +3,7 @@ import AppKit
 extension App {
   // Draw a colored raster-backed status image: template images discard their color.
   static func statusImage(
-    muted: Bool?, warning: Bool, symbol: String, label: String, shortcut: String?, activity: Bool?,
-    waveform: [CGFloat]
+    muted: Bool?, warning: Bool, symbol: String, label: String, shortcut: String?, activity: Bool?
   ) -> NSImage {
     let background: NSColor
     let ink: NSColor
@@ -55,15 +54,23 @@ extension App {
       background.setFill()
       thumb.fill()
 
+      // A compact decorative wave moves while CoreAudio reports input activity.
+      // It never reads microphone samples or requests microphone permission.
       let activeWaveform = activity == true && muted == false
       if activeWaveform {
         ink.setFill()
-        let barWidth: CGFloat = 2
-        let gap: CGFloat = 1.25
-        let totalWidth = CGFloat(waveform.count) * (barWidth + gap) - gap
+        let barWidth: CGFloat = 1.7
+        let gap: CGFloat = 1.4
+        let barCount = 8
+        let totalWidth = CGFloat(barCount) * (barWidth + gap) - gap
         let startX = (40 - totalWidth) / 2
-        for (index, level) in waveform.enumerated() {
-          let height = CGFloat(3) + level * CGFloat(15)
+        let animationTime = ProcessInfo.processInfo.systemUptime
+        for index in 0..<barCount {
+          let position = Double(index)
+          let phase = position * 0.82 - animationTime * 1.75
+          let contour = 0.50 + 0.29 * sin(phase) + 0.15 * sin(phase * 1.72 + 1.1)
+          let wave = min(1.0, max(0.0, contour))
+          let height = CGFloat(3) + CGFloat(wave) * CGFloat(12)
           let bar = NSBezierPath(
             roundedRect: NSRect(
               x: startX + CGFloat(index) * (barWidth + gap), y: (24 - height) / 2,

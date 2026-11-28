@@ -10,6 +10,8 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   var lastDevice: AudioDeviceID?
   var activeClients = Set<Int32>()
   var inputInUse: Bool?
+  var inputWaveActive = false
+  var lastExternalActivityAt: TimeInterval?
   var displayedMuteState: Bool?
   var displayedMode = "Checking input status…"
   var displayedDeviceName = "Input unavailable"
@@ -20,11 +22,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   let notifications = UNUserNotificationCenter.current()
   var item: NSStatusItem!
   var timer: Timer?
-  var waveformTimer: Timer?
-  var waveformTick = 0
-  var waveformSeed: UInt32 = 0x5EED_17A9
-  var waveformLevels = [CGFloat](repeating: 0.35, count: 9)
-  var waveformTargets = [CGFloat](repeating: 0.35, count: 9)
+  var waveformAnimationTimer: Timer?
   var hotKey: EventHotKeyRef?
   var shortcutFailure: OSStatus?
   var handler: EventHandlerRef?
@@ -104,26 +102,16 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     )
   }
   func refresh() {
-    let muted = displayedMuteState
-    let mode = displayedMode
+    renderStatusIcon()
     let activityLabel = inputInUse == true ? "in use" : inputInUse == false ? "idle" : "unknown"
-    let animateWaveform = muted == false && inputInUse == true
-    if animateWaveform {
-      if waveformTimer == nil {
-        waveformTick = 0
-        waveformSeed = 0x5EED_17A9
-        chooseWaveformTargets()
-        waveformTimer = Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) {
-          [weak self] _ in self?.advanceWaveform()
-        }
-      }
-    } else if waveformTimer != nil {
-      waveformTimer?.invalidate()
-      waveformTimer = nil
-      waveformTick = 0
-      waveformLevels = [CGFloat](repeating: 0.35, count: 9)
-      waveformTargets = [CGFloat](repeating: 0.35, count: 9)
-    }
+    let label = displayedMuteState == true ? "Microphone muted" : "Microphone unmuted"
+    item.button?.toolTip =
+      "\(label) · input \(activityLabel) · \(displayedDeviceName) — \(displayedMode). Click to toggle; right-click for settings."
+    updateWaveformAnimationTimer()
+  }
+  func renderStatusIcon() {
+    let muted = displayedMuteState
+    let activityLabel = inputInUse == true ? "in use" : inputInUse == false ? "idle" : "unknown"
     let symbol =
       muted == true ? "mic.slash.fill" : muted == false ? "mic.fill" : "exclamationmark.triangle"
     let label =
@@ -133,33 +121,20 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         ? "Microphone unmuted · input \(activityLabel)" : "Microphone status unavailable"
     item.button?.image = Self.statusImage(
       muted: muted, warning: false, symbol: symbol, label: label,
-      shortcut: hotKey == nil ? nil : shortcutDisplay, activity: inputInUse,
-      waveform: waveformLevels)
+      shortcut: hotKey == nil ? nil : shortcutDisplay, activity: inputWaveActive)
     item.button?.title = ""
     item.button?.setAccessibilityLabel(label)
-    item.button?.toolTip =
-      "\(label) · \(displayedDeviceName) — \(mode). Click to toggle; right-click for settings."
   }
-  func advanceWaveform() {
-    waveformTick += 1
-    if waveformTick % 6 == 0 { chooseWaveformTargets() }
-    for index in waveformLevels.indices {
-      waveformLevels[index] += (waveformTargets[index] - waveformLevels[index]) * 0.22
+  func updateWaveformAnimationTimer() {
+    let shouldAnimate = displayedMuteState == false && inputWaveActive
+    if shouldAnimate, waveformAnimationTimer == nil {
+      waveformAnimationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) {
+        [weak self] _ in self?.renderStatusIcon()
+      }
+    } else if !shouldAnimate {
+      waveformAnimationTimer?.invalidate()
+      waveformAnimationTimer = nil
     }
-    refresh()
-  }
-  func chooseWaveformTargets() {
-    var previousValue = nextWaveformRandomValue()
-    for index in waveformTargets.indices {
-      let currentValue = nextWaveformRandomValue()
-      let smoothedValue = (previousValue + currentValue) * 0.5
-      waveformTargets[index] = 0.12 + smoothedValue * 0.82
-      previousValue = currentValue
-    }
-  }
-  func nextWaveformRandomValue() -> CGFloat {
-    waveformSeed = waveformSeed &* 1_664_525 &+ 1_013_904_223
-    return CGFloat(waveformSeed & 0xFFFF) / CGFloat(UInt16.max)
   }
   func tick() {
     guard !activityScanInFlight else { return }
@@ -181,7 +156,9 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         if self.lastDevice != device {
           self.lastDevice = device
           self.activeClients = []
+          self.lastExternalActivityAt = nil
           self.inputInUse = nil
+          self.inputWaveActive = false
         }
         self.displayedMuteState = muted
         self.displayedMode = mode
@@ -191,12 +168,28 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     }
   }
   func updateActivity(_ activity: InputActivity, device: AudioDeviceID) {
-    let relevant = activity.clients.filter { $0.devices?.contains(device) == true }
+    let relevant = activity.clients.filter {
+      $0.pid != ProcessInfo.processInfo.processIdentifier && $0.devices?.contains(device) == true
+    }
     let newlyActive = relevant.filter { !activeClients.contains($0.pid) }
+    // Stop the decorative animation as soon as CoreAudio stops reporting an input client.
+    inputWaveActive = !relevant.isEmpty
     // Keep the previous set through incomplete snapshots to avoid repeated prompts.
     let current = Set(relevant.map { $0.pid })
     activeClients = activity.complete ? current : activeClients.union(current)
-    inputInUse = !relevant.isEmpty ? true : activity.complete ? false : nil
+    let now = ProcessInfo.processInfo.systemUptime
+    if !relevant.isEmpty {
+      lastExternalActivityAt = now
+      inputInUse = true
+    } else if let lastExternalActivityAt, now - lastExternalActivityAt < 5.0 {
+      // Debounce intermittent CoreAudio process snapshots so the icon and meter do not flap.
+      inputInUse = true
+    } else if activity.complete {
+      self.lastExternalActivityAt = nil
+      inputInUse = false
+    } else {
+      inputInUse = nil
+    }
     refresh()
     if defaults.bool(forKey: "notifyMuted"), displayedMuteState == true, !newlyActive.isEmpty {
       let names = Array(Set(newlyActive.map { $0.name })).sorted().joined(separator: ", ")
@@ -364,6 +357,12 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   func showMenu() {
     checkNotificationPermission()
     let m = NSMenu()
+    let infoPath = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist").path
+    let info = NSDictionary(contentsOfFile: infoPath) as? [String: Any]
+    let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+    let build = info?["CFBundleVersion"] as? String ?? "?"
+    row(m, "Zip It \(version) · build \(build)")
+    m.addItem(.separator())
     let (s, mode) = state()
     row(m, "\(s == true ? "Muted" : s == false ? "Unmuted" : "Unavailable") · \(mode)")
     let running = audio.read(
@@ -431,7 +430,7 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   }
   @objc func about() {
     alert(
-      "Left-click toggles the selected input. Right-click opens this menu. A plain microphone means unmuted; a slash means muted. A signal meter means an app is using the selected input. Input activity detection uses CoreAudio on macOS 14.2+; older systems show unknown. macOS’s own privacy indicator cannot be extended by this app. Zip It never changes mute or input volume on launch or when you select another device. Notifications require macOS permission and may be suppressed by Focus. This app never records audio or uses the network. Mute affects this device only: choose the same input in WhatsApp/Meet. Quitting preserves mute/volume. No absolute hardware privacy guarantee."
+      "Left-click toggles the selected input. Right-click opens this menu. A plain microphone means unmuted; a slash means muted. While another app uses the selected input, a decorative wave glides across the capsule. It is not driven by voice level and Zip It does not capture audio or request microphone permission. Input activity detection uses CoreAudio on macOS 14.2+; older systems show unknown. macOS’s own privacy indicator remains visible. Zip It never changes mute or input volume on launch or when you select another device. Notifications require macOS permission and may be suppressed by Focus. Mute affects this device only: choose the same input in WhatsApp/Meet. Quitting preserves mute/volume. No absolute hardware privacy guarantee."
     )
   }
   @objc func login() {

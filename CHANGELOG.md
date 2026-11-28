@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0 — Decorative waveform (build 27)
+
+- Removed microphone audio capture, the live level meter, and the microphone permission request.
+- Replaced the dense, nearly uniform bars with a sparse, varied waveform that glides while CoreAudio reports input activity.
+- Added more space around the bars; the wave stops as soon as CoreAudio no longer reports an active input client.
+- Kept the waveform decorative; it does not follow voice level.
+- Removed obsolete AVFoundation and AudioToolbox framework links and updated the help and hardware checklist.
+- Show version and build in the menu so the running copy is easy to identify.
+- Keep the previous native mute, device selection, shortcut and login behavior.
+
 ## 1.10 — Smoothed waveform
 
 - Replace the short repeating waveform loop with eased pseudo-random bar motion.

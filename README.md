@@ -4,22 +4,23 @@ A small, local-only microphone switch for the macOS menu bar.
 
 <img src="Assets/ZipIt.png" alt="Zip It: a muted microphone on a soft red tile" width="128">
 
-Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. When an app uses the unmuted input, the capsule turns dark green and a smoothly fluctuating waveform replaces the mic glyph. The bars use a local pseudo-random animation; Zip It does not read microphone samples, measure voice level, or request microphone permission. It never changes the input mute or volume when it launches or when the selected device changes.
+Click to mute. Click again to unmute. A soft red capsule and slashed microphone mean muted; a subtle green capsule means unmuted. While another app is using the selected, unmuted input, a decorative wave glides across the capsule. It is not driven by voice level: Zip It does not capture audio or request microphone permission. It never changes the input mute or volume when it launches or when the selected device changes.
 
 ## Features
 
 - Native CoreAudio input mute, with an explicit opt-in input-volume fallback when hardware lacks native mute.
 - Starts at login without changing the microphone's current mute or volume state.
-- Shows selected-input activity when macOS provides input-activity data, without capturing audio samples.
+- Shows selected-input activity when macOS provides input-activity data, and animates a decorative wave while the selected unmuted input is in use.
+- Does not open an audio stream, inspect microphone samples, or request microphone permission.
 - Follows the default input, or targets a named device.
 - Local notifications offer **Turn microphone on** or **Keep muted** when an app starts input on the muted device.
 - Configurable global shortcut, initially **Option+M**, shown in a subtle recessed style inside the continuous dark track to the right of the colored microphone capsule.
 - Launch at login using Apple's ServiceManagement API.
-- No network requests, account, analytics, audio recording, third-party packages, or audio drivers.
+- No network requests, account, analytics, captured audio, third-party packages, or audio drivers.
 
 ## Requirements
 
-Apple Silicon Mac, macOS 13 or later, and Apple's Command Line Tools. Input-activity reminders require macOS 14.2 or later. Driver support determines whether a device offers usable native mute or volume controls.
+Apple Silicon Mac, macOS 13 or later, and Apple's Command Line Tools. Input-activity detection and muted-input reminders require macOS 14.2 or later. Driver support determines whether a device offers usable native mute or volume controls.
 
 ## Install
 
@@ -66,7 +67,7 @@ Gain zero is not a physical disconnection. Multi-channel changes are sequential 
 | --- | --- |
 | `Sources/Audio.swift` | Device discovery, CoreAudio controls and input activity |
 | `Sources/App.swift` | Menu, startup policy, hotkey, notifications and login |
-| `Sources/StatusIcon.swift` | Colored native menu-bar symbol |
+| `Sources/StatusIcon.swift` | Colored capsule and decorative animated wave |
 | `Sources/main.swift` | App entry point and read-only diagnostics |
 | `Assets/` | App artwork, ICNS resource and source renderer |
 | `build.sh` | Compile, bundle and locally sign |

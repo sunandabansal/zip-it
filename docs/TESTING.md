@@ -11,17 +11,20 @@ The renamed app was compiled, installed and confirmed running. Its installed sig
 
 ## Hardware checklist
 
-1. Launch Zip It while the selected input is unmuted, then while it is muted. Confirm launch preserves each state. When an app uses the unmuted input, check for the dark green capsule and animated waveform (macOS 14.2+). No microphone sample capture or microphone permission is used.
-2. Click once: confirm green and audible input. Click again: confirm red and silence. Verify no ON/OFF text or app list appears.
-3. With the same input selected, test Meet, Discord and WhatsApp separately with their own mute buttons off. Ask a remote listener to confirm actual silence and restoration.
-4. While muted, start input in a call app. Allow notifications and disable Focus for this test. Confirm the banner; Keep muted/dismiss must not unmute. Turn microphone on must unmute only the same selected device.
-5. Change devices before acting on an old notification. It must not unmute a different input. Test denied notification permission and Focus: muting must still work.
-6. Follow the default input and change it. Confirm selecting a new input does not change its mute or volume state. Check disconnect/reconnect, a named selection and Bluetooth route changes. Unsupported controls must produce a warning only when the user tries to toggle.
-7. Test the global shortcut with another app frontmost. Test Escape during shortcut recording and an unavailable/reserved combination.
-8. Opt into volume fallback on appropriate hardware. Confirm zero input gain and restoration of the original level, including after relaunch. Test a device with neither mute nor volume controls if available.
-9. Approve launch at login, log out/in, and confirm Zip It appears without changing the selected input state. Test turning the login item off.
-10. Command-drag the icon to a new position, quit/reopen, and check its saved position. Inspect the app icon in Applications.
-11. When upgrading from MicBar, check device choice, shortcut, fallback restoration data, notification permission and menu-bar position. Avoid running both versions at once.
+1. Launch Zip It while the selected input is unmuted, then while it is muted. Confirm launch preserves each state and never asks for microphone permission.
+2. Confirm an idle input shows the microphone glyph. During a call, confirm a varied decorative waveform glides smoothly while CoreAudio reports the selected unmuted input in use, including during silence. Confirm it is not voice-reactive and that the menu shows the current version/build.
+3. Confirm no audio stream or microphone privacy prompt is started by Zip It. The macOS privacy indicator should reflect the call app's capture independently.
+4. Select a non-default input, use it in a call app and verify the waveform follows that device. Change devices while active and confirm Zip It stops reading the old one and follows the new selection.
+5. Click once: confirm green and audible input. Click again: confirm red and silence. Verify no ON/OFF text or app list appears.
+6. With the same input selected, test Meet, Discord and WhatsApp separately with their own mute buttons off. Ask a remote listener to confirm actual silence and restoration.
+7. While muted, start input in a call app. Allow notifications and disable Focus for this test. Confirm the banner; Keep muted/dismiss must not unmute. Turn microphone on must unmute only the same selected device.
+8. Change devices before acting on an old notification. It must not unmute a different input. Test denied notification permission and Focus: muting must still work.
+9. Follow the default input and change it. Confirm selecting a new input does not change its mute or volume state. Check disconnect/reconnect, a named selection and Bluetooth route changes. Unsupported controls must produce a warning only when the user tries to toggle.
+10. Test the global shortcut with another app frontmost. Test Escape during shortcut recording and an unavailable/reserved combination.
+11. Opt into volume fallback on appropriate hardware. Confirm zero input gain and restoration of the original level, including after relaunch. Test a device with neither mute nor volume controls if available.
+12. Approve launch at login, log out/in, and confirm Zip It appears without changing the selected input state. Test turning the login item off.
+13. Command-drag the icon to a new position, quit/reopen, and check its saved position. Inspect the app icon in Applications.
+14. When upgrading from MicBar, check device choice, shortcut, fallback restoration data, notification permission and menu-bar position. Avoid running both versions at once.
 
 Do not infer hardware privacy from an icon alone. Driver behavior and actual audio suppression need testing on each intended device.
 
@@ -43,10 +46,11 @@ Do not infer hardware privacy from an icon alone. Driver behavior and actual aud
 - The animation follows only CoreAudio's in-use status; it does not track voice volume, capture audio, or request microphone permission.
 - The source has been compiled into the installed bundle. Live motion and menu-bar fit have not been visually verified on the user's Mac.
 
-## Smoothed waveform update
+## Decorative waveform update
 
-- Version 1.10 chooses new pseudo-random target heights every six animation frames and eases each of nine bars toward its target at 60 ms intervals.
-- The motion remains a decorative in-use cue. It does not measure speech or access microphone samples.
+- Build 26 removes audio capture, microphone authorization, and the live level meter.
+- While CoreAudio reports that the selected unmuted input is in use, the capsule shows a sparse, varied waveform that glides smoothly. Its motion is decorative and does not represent voice level.
+- Verify that the waveform stops when muted or when input activity ends, and that no microphone permission prompt appears.
 
 ## Shortcut update
 
