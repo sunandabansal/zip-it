@@ -85,8 +85,9 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
         loginFailure = "Launch at login could not be enabled: \(error.localizedDescription)"
       }
     }
-    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick()
-    }
+    let statusTimer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+    RunLoop.main.add(statusTimer, forMode: .common)
+    timer = statusTimer
   }
   func state() -> (Bool?, String) {
     let d = selected
@@ -128,9 +129,11 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   func updateWaveformAnimationTimer() {
     let shouldAnimate = displayedMuteState == false && inputWaveActive
     if shouldAnimate, waveformAnimationTimer == nil {
-      waveformAnimationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) {
-        [weak self] _ in self?.renderStatusIcon()
+      let animationTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        self?.renderStatusIcon()
       }
+      RunLoop.main.add(animationTimer, forMode: .common)
+      waveformAnimationTimer = animationTimer
     } else if !shouldAnimate {
       waveformAnimationTimer?.invalidate()
       waveformAnimationTimer = nil
@@ -357,60 +360,64 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
   func showMenu() {
     checkNotificationPermission()
     let m = NSMenu()
-    let infoPath = Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist").path
-    let info = NSDictionary(contentsOfFile: infoPath) as? [String: Any]
-    let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-    let build = info?["CFBundleVersion"] as? String ?? "?"
-    row(m, "Zip It \(version) · build \(build)")
-    m.addItem(.separator())
     let (s, mode) = state()
     row(m, "\(s == true ? "Muted" : s == false ? "Unmuted" : "Unavailable") · \(mode)")
-    let running = audio.read(
-      selected,
-      audio.address(kAudioDevicePropertyDeviceIsRunningSomewhere, kAudioObjectPropertyScopeGlobal),
-      UInt32(0))
-    row(
-      m,
-      running == nil
-        ? "Device activity: unknown"
-        : running! > 0 ? "Device active (input or output)" : "Device idle (driver report)")
-    if let loginFailure { row(m, loginFailure) }
-    if defaults.bool(forKey: "notifyMuted") { row(m, notificationStatus) }
-    row(m, "Toggle microphone", #selector(toggle))
-    row(
-      m,
-      "Input activity: \(inputInUse == true ? "In use" : inputInUse == false ? "Idle" : "Unknown")"
-    )
     m.addItem(.separator())
+    row(m, "Toggle microphone", #selector(toggle))
+    m.addItem(.separator())
+
+    let deviceName = selected == 0 ? "Unavailable" : audio.string(selected, kAudioObjectPropertyName)
+    let deviceItem = NSMenuItem(title: "Input device · \(deviceName)", action: nil, keyEquivalent: "")
+    let deviceMenu = NSMenu()
     row(
-      m, "Follow system default input", #selector(choose), "",
+      deviceMenu, "Follow system default input", #selector(choose), "",
       defaults.string(forKey: "device") == nil)
     for d in audio.devices() {
       let uid = audio.string(d, kAudioDevicePropertyDeviceUID)
       row(
-        m,
+        deviceMenu,
         audio.string(d, kAudioObjectPropertyName)
           + (d == audio.defaultInput ? " (system default)" : ""), #selector(choose), uid,
         defaults.string(forKey: "device") == uid)
     }
-    m.addItem(.separator())
-    row(
-      m, "Allow input volume fallback", #selector(fallback), nil, defaults.bool(forKey: "fallback"))
-    row(m, shortcutStatusLabel)
-    if let shortcutFailure { row(m, "Registration failed (OSStatus \(shortcutFailure))") }
-    row(m, "Set global shortcut…", #selector(shortcut))
+    deviceItem.submenu = deviceMenu
+    m.addItem(deviceItem)
+
+    let shortcutTitle = defaults.bool(forKey: "shortcutDisabled")
+      ? "Keyboard shortcut" : "Keyboard shortcut · \(shortcutDisplay)"
+    let shortcutItem = NSMenuItem(title: shortcutTitle, action: nil, keyEquivalent: "")
+    let shortcutMenu = NSMenu()
+    row(shortcutMenu, shortcutStatusLabel)
+    if let shortcutFailure {
+      row(shortcutMenu, "Registration failed (OSStatus \(shortcutFailure))")
+    }
+    row(shortcutMenu, "Set shortcut…", #selector(shortcut))
     if !defaults.bool(forKey: "shortcutDisabled") {
-      row(m, "Disable global shortcut", #selector(disableShortcut))
+      row(shortcutMenu, "Disable shortcut", #selector(disableShortcut))
     }
+    shortcutItem.submenu = shortcutMenu
+    m.addItem(shortcutItem)
+
+    let optionsItem = NSMenuItem(title: "Options", action: nil, keyEquivalent: "")
+    let optionsMenu = NSMenu()
     row(
-      m, "Notify when an app uses a muted input", #selector(notificationSetting), nil,
+      optionsMenu, "Allow input volume fallback", #selector(fallback), nil,
+      defaults.bool(forKey: "fallback"))
+    row(
+      optionsMenu, "Notify when an app uses a muted input", #selector(notificationSetting), nil,
       defaults.bool(forKey: "notifyMuted"))
-    row(m, "Launch at login", #selector(login), nil, SMAppService.mainApp.status == .enabled)
+    row(
+      optionsMenu, "Launch at login", #selector(login), nil,
+      SMAppService.mainApp.status == .enabled)
     if SMAppService.mainApp.status == .requiresApproval {
-      row(m, "Login item needs approval in System Settings")
+      row(optionsMenu, "Login item needs approval in System Settings")
     }
+    if let loginFailure { row(optionsMenu, loginFailure) }
+    optionsItem.submenu = optionsMenu
+    m.addItem(optionsItem)
+    m.addItem(.separator())
     row(m, "About / limitations…", #selector(about))
-    row(m, "Quit (keeps current input state)", #selector(quit))
+    row(m, "Quit Zip It", #selector(quit))
     item.menu = m
     item.button?.performClick(nil)
     item.menu = nil
@@ -429,8 +436,10 @@ final class App: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelega
     tick()
   }
   @objc func about() {
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
     alert(
-      "Left-click toggles the selected input. Right-click opens this menu. A plain microphone means unmuted; a slash means muted. While another app uses the selected input, a decorative wave glides across the capsule. It is not driven by voice level and Zip It does not capture audio or request microphone permission. Input activity detection uses CoreAudio on macOS 14.2+; older systems show unknown. macOS’s own privacy indicator remains visible. Zip It never changes mute or input volume on launch or when you select another device. Notifications require macOS permission and may be suppressed by Focus. Mute affects this device only: choose the same input in WhatsApp/Meet. Quitting preserves mute/volume. No absolute hardware privacy guarantee."
+      "Zip It \(version) · build \(build)\n\nLeft-click toggles the selected input. A plain microphone means unmuted; a slash means muted. While another app uses the selected input, a decorative wave glides across the capsule. It is not driven by voice level; Zip It does not capture audio or request microphone permission. Input activity detection uses CoreAudio on macOS 14.2+; older systems show unknown. macOS’s own privacy indicator remains visible. Zip It never changes mute or input volume on launch or when you select another device. Notifications require macOS permission and may be suppressed by Focus. Mute affects this device only: choose the same input in WhatsApp/Meet. Quitting preserves mute/volume. No absolute hardware privacy guarantee."
     )
   }
   @objc func login() {
