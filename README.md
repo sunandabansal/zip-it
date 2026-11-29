@@ -39,7 +39,7 @@ Quit a running copy before updating. Allow notifications if you want muted-input
 ## Use
 
 - **Left-click:** toggle the selected input.
-- **Right-click:** device selection, shortcut, reminders, launch at login, and quit.
+- **Right-click:** a compact menu with separate **Input device**, **Keyboard shortcut**, and **Options** submenus, plus About and Quit. Version and build details are under About.
 - **Command-drag:** move the icon along the menu bar. The placement is saved by macOS.
 - **Amber triangle:** input mute status is unavailable; right-click for details.
 
